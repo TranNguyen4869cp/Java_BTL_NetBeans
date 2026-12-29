@@ -1,0 +1,65 @@
+name: Database safety
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  db-guard:
+    name: db-guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect Git objects without running project code
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q --bare audit.git
+          cd audit.git
+          git fetch --quiet --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_REF"
+          git cat-file -e "$GITHUB_SHA^{commit}"
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          def git(*args):
+              return subprocess.check_output(['git', *args])
+
+          directories = {'ql_hsbn_db', 'database', 'db', 'backup', 'backups', 'exports'}
+          names = {'dbconnection.java', 'db.properties', 'jdbc.properties', 'database.properties'}
+          suffixes = ('.sql', '.sql.gz', '.sql.bz2', '.bak', '.bak.gz', '.dump', '.dump.gz',
+                      '.dmp', '.mdf', '.ldf', '.ndf', '.trn', '.bcp', '.bacpac', '.dacpac',
+                      '.db', '.db-journal', '.mdb', '.accdb', '.sdf', '.env', '.local.properties',
+                      '.csv', '.xlsx', '.xls', '.zip', '.rar', '.7z', '.pem', '.key', '.pfx',
+                      '.p12', '.jks', '.keystore')
+
+          def blocked(path):
+              *folders, name = path.casefold().replace('\\', '/').split('/')
+              return (bool(directories.intersection(folders)) or name in names
+                      or name.startswith(('.env.', 'application-local.'))
+                      or '.sqlite' in name or name.endswith(suffixes))
+
+          assert all(map(blocked, ['DBConnection.java', 'x/QL_HSBN_DB/A.java', 'a.SQL', '.env']))
+          assert not blocked('src/main/java/QL_HSBN_Dao/ThuocDao.java')
+          checked = set()
+          for commit in git('rev-list', os.environ['GITHUB_SHA']).splitlines():
+              for entry in git('ls-tree', '-rz', commit).split(b'\0'):
+                  if not entry:
+                      continue
+                  meta, raw = entry.split(b'\t', 1)
+                  path = os.fsdecode(raw)
+                  if blocked(path):
+                      raise SystemExit('Blocked DB or private file in commit ' + commit[:10].decode())
+                  _, kind, oid = meta.split()
+                  if kind != b'blob' or oid in checked:
+                      continue
+                  if path.casefold().endswith(('.java', '.form', '.properties', '.xml', '.json', '.yml', '.yaml', '.kt')):
+                      checked.add(oid)
+                      data = git('cat-file', 'blob', oid)
+                      if re.search(rb'(?i)jdbc:(sqlserver|mysql|postgresql|mariadb|sqlite):', data):
+                          raise SystemExit('Move the JDBC URL into local DB configuration.')
+          print('DB checks passed for all reachable commits.')
+          PY
