@@ -1,6 +1,26 @@
 package QL_HSBN_UI;
 
+import QL_HSBN_Dao.BacSiDao;
+import QL_HSBN_Dao.KhoaDao;
+import QL_HSBN_Model.BacSi;
+import QL_HSBN_Model.Khoa;
+import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JOptionPane;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.TitledBorder;
+import javax.swing.table.DefaultTableModel;
+
 public class KhoaPanel extends javax.swing.JPanel {
+
+    private static final String NO_TRUONG_KHOA = "-- Chưa phân công --";
+
+    private final KhoaDao khoaDao = new KhoaDao();
+    private final BacSiDao bacSiDao = new BacSiDao();
+    private final Map<String, String> tenBsToMaBs = new LinkedHashMap<>();
 
     public KhoaPanel() {
         initComponents();
@@ -11,6 +31,208 @@ public class KhoaPanel extends javax.swing.JPanel {
         UITheme.styleTable(tblBacSiThuocKhoa);
         UITheme.applyStatusRenderer(tblBacSiThuocKhoa, 5);
         UITheme.setColumnWidths(tblBacSiThuocKhoa, 80, 185, 220, 120, 190, 120);
+        initEvents();
+        loadTruongKhoaComboBox();
+        loadData();
+    }
+
+    private void initEvents() {
+        btnThem.addActionListener(e -> handleInsert());
+        btnCapNhat.addActionListener(e -> handleUpdate());
+        btnXoa.addActionListener(e -> handleDelete());
+        btnLamMoi.addActionListener(e -> clearForm());
+        btnTimKiem.addActionListener(e -> handleSearch());
+        tblKhoa.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                fillFormFromSelectedRow();
+            }
+        });
+    }
+
+    private void loadTruongKhoaComboBox() {
+        try {
+            List<BacSi> dsBacSi = bacSiDao.getAll();
+            tenBsToMaBs.clear();
+            DefaultComboBoxModel<String> model = new DefaultComboBoxModel<>();
+            model.addElement(NO_TRUONG_KHOA);
+            for (BacSi bs : dsBacSi) {
+                tenBsToMaBs.put(bs.getHoTen(), bs.getMaBacSi());
+                model.addElement(bs.getHoTen());
+            }
+            cboTruongKhoa.setModel(model);
+        } catch (Exception ex) {
+            // Giữ danh sách mẫu nếu chưa kết nối được CSDL
+        }
+    }
+
+    private void loadData() {
+        try {
+            renderKhoaTable(khoaDao.getAll());
+        } catch (Exception ex) {
+            // Giữ dữ liệu mẫu trên UI nếu chưa cấu hình DBConnection
+        }
+    }
+
+    private void renderKhoaTable(List<Khoa> list) {
+        DefaultTableModel model = (DefaultTableModel) tblKhoa.getModel();
+        model.setRowCount(0);
+        for (Khoa k : list) {
+            String truongKhoa = k.getTenTruongKhoa() != null ? k.getTenTruongKhoa() : NO_TRUONG_KHOA;
+            model.addRow(new Object[]{
+                k.getMaKhoa(),
+                k.getTenKhoa(),
+                k.getViTri(),
+                k.getSoDienThoai(),
+                truongKhoa,
+                k.getTrangThai(),
+                k.getMoTa()
+            });
+        }
+    }
+
+    private void fillFormFromSelectedRow() {
+        int row = tblKhoa.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        String maKhoa = String.valueOf(tblKhoa.getValueAt(row, 0));
+        String tenKhoa = String.valueOf(tblKhoa.getValueAt(row, 1));
+        txtMaKhoa.setText(maKhoa);
+        txtTenKhoa.setText(tenKhoa);
+        txtViTri.setText(String.valueOf(tblKhoa.getValueAt(row, 2)));
+        txtSoDienThoai.setText(String.valueOf(tblKhoa.getValueAt(row, 3)));
+        cboTruongKhoa.setSelectedItem(String.valueOf(tblKhoa.getValueAt(row, 4)));
+        cboTrangThai.setSelectedItem(String.valueOf(tblKhoa.getValueAt(row, 5)));
+        txtMoTa.setText(String.valueOf(tblKhoa.getValueAt(row, 6)));
+        loadBacSiThuocKhoa(maKhoa, tenKhoa);
+    }
+
+    private void loadBacSiThuocKhoa(String maKhoa, String tenKhoa) {
+        try {
+            List<BacSi> list = bacSiDao.getByMaKhoa(maKhoa);
+            DefaultTableModel model = (DefaultTableModel) tblBacSiThuocKhoa.getModel();
+            model.setRowCount(0);
+            for (BacSi bs : list) {
+                model.addRow(new Object[]{
+                    bs.getMaBacSi(),
+                    bs.getHoTen(),
+                    bs.getChuyenMon(),
+                    bs.getSoDienThoai(),
+                    bs.getEmail(),
+                    bs.getTrangThai()
+                });
+            }
+            updateBacSiPanelTitle(maKhoa, tenKhoa, list.size());
+        } catch (Exception ex) {
+            // Giữ dữ liệu mẫu nếu chưa cấu hình DBConnection
+        }
+    }
+
+    private void updateBacSiPanelTitle(String maKhoa, String tenKhoa, int count) {
+        if (pnlBacSiThuocKhoa.getBorder() instanceof CompoundBorder cb
+                && cb.getOutsideBorder() instanceof TitledBorder tb) {
+            tb.setTitle("Danh sách bác sĩ thuộc khoa đang chọn: " + maKhoa + " - " + tenKhoa + " (" + count + " bác sĩ)");
+            pnlBacSiThuocKhoa.repaint();
+        }
+    }
+
+    private Khoa readForm() {
+        String ma = txtMaKhoa.getText().trim();
+        String ten = txtTenKhoa.getText().trim();
+        String viTri = txtViTri.getText().trim();
+        String sdt = txtSoDienThoai.getText().trim();
+        String tenTruongKhoa = String.valueOf(cboTruongKhoa.getSelectedItem());
+        String maTruongKhoa = NO_TRUONG_KHOA.equals(tenTruongKhoa) ? null : tenBsToMaBs.get(tenTruongKhoa);
+        String trangThai = String.valueOf(cboTrangThai.getSelectedItem());
+        String moTa = txtMoTa.getText().trim();
+        if (ma.isEmpty() || ten.isEmpty() || viTri.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ các trường bắt buộc (*).", "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        return new Khoa(ma, ten, viTri, sdt, maTruongKhoa, tenTruongKhoa, trangThai, moTa);
+    }
+
+    private void handleInsert() {
+        Khoa k = readForm();
+        if (k == null) {
+            return;
+        }
+        try {
+            if (khoaDao.insert(k)) {
+                JOptionPane.showMessageDialog(this, "Thêm chuyên khoa thành công.");
+                loadData();
+                clearForm();
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi thêm chuyên khoa: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleUpdate() {
+        Khoa k = readForm();
+        if (k == null) {
+            return;
+        }
+        try {
+            if (khoaDao.update(k)) {
+                JOptionPane.showMessageDialog(this, "Cập nhật chuyên khoa thành công.");
+                loadData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Không tìm thấy mã khoa để cập nhật.");
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi cập nhật chuyên khoa: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleDelete() {
+        String ma = txtMaKhoa.getText().trim();
+        if (ma.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn hoặc nhập mã khoa cần xóa.");
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this, "Xác nhận xóa chuyên khoa " + ma + "?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            if (khoaDao.delete(ma)) {
+                JOptionPane.showMessageDialog(this, "Xóa chuyên khoa thành công.");
+                loadData();
+                clearForm();
+            } else {
+                JOptionPane.showMessageDialog(this, "Không tìm thấy mã khoa để xóa.");
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi xóa chuyên khoa: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleSearch() {
+        try {
+            String keyword = txtTimKiem.getText();
+            String trangThai = String.valueOf(cboLocTrangThai.getSelectedItem());
+            renderKhoaTable(khoaDao.search(keyword, trangThai));
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi tìm kiếm chuyên khoa: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void clearForm() {
+        txtMaKhoa.setText("");
+        txtTenKhoa.setText("");
+        txtViTri.setText("");
+        txtSoDienThoai.setText("");
+        txtMoTa.setText("");
+        loadTruongKhoaComboBox();
+        if (cboTruongKhoa.getItemCount() > 0) {
+            cboTruongKhoa.setSelectedIndex(0);
+        }
+        if (cboTrangThai.getItemCount() > 0) {
+            cboTrangThai.setSelectedIndex(0);
+        }
+        txtTimKiem.setText("");
+        tblKhoa.clearSelection();
     }
 
     @SuppressWarnings("unchecked")
@@ -59,7 +281,6 @@ public class KhoaPanel extends javax.swing.JPanel {
 
         txtMaKhoa.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtMaKhoa.setForeground(new java.awt.Color(36, 52, 71));
-        txtMaKhoa.setText("K01");
         txtMaKhoa.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtMaKhoa.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -69,7 +290,6 @@ public class KhoaPanel extends javax.swing.JPanel {
 
         txtTenKhoa.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtTenKhoa.setForeground(new java.awt.Color(36, 52, 71));
-        txtTenKhoa.setText("Khoa Nội tổng hợp");
         txtTenKhoa.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtTenKhoa.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -79,7 +299,6 @@ public class KhoaPanel extends javax.swing.JPanel {
 
         txtViTri.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtViTri.setForeground(new java.awt.Color(36, 52, 71));
-        txtViTri.setText("Tầng 2 - Khu nhà A");
         txtViTri.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtViTri.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -89,7 +308,6 @@ public class KhoaPanel extends javax.swing.JPanel {
 
         txtSoDienThoai.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtSoDienThoai.setForeground(new java.awt.Color(36, 52, 71));
-        txtSoDienThoai.setText("02438521101");
         txtSoDienThoai.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtSoDienThoai.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -99,7 +317,7 @@ public class KhoaPanel extends javax.swing.JPanel {
 
         cboTruongKhoa.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         cboTruongKhoa.setForeground(new java.awt.Color(36, 52, 71));
-        cboTruongKhoa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "BS.CKII Lê Hoàng Nam", "BS.CKII Trần Quốc Tuấn", "TS.BS Phạm Thu Hương", "ThS.BS Vũ Minh Đức" }));
+        cboTruongKhoa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "-- Chưa phân công --" }));
         cboTruongKhoa.setPreferredSize(new java.awt.Dimension(160, 30));
 
         lblTrangThai.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
@@ -117,7 +335,6 @@ public class KhoaPanel extends javax.swing.JPanel {
 
         txtMoTa.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtMoTa.setForeground(new java.awt.Color(36, 52, 71));
-        txtMoTa.setText("Khám, chẩn đoán và điều trị nội khoa tổng quát, bệnh lý mạn tính");
         txtMoTa.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtMoTa.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -276,12 +493,7 @@ public class KhoaPanel extends javax.swing.JPanel {
         tblKhoa.setSelectionForeground(new java.awt.Color(36, 52, 71));
         tblKhoa.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {"K01", "Khoa Nội tổng hợp", "Tầng 2 - Khu nhà A", "02438521101", "BS.CKII Lê Hoàng Nam", "Hoạt động", "Khám và điều trị nội khoa tổng quát, bệnh mạn tính"},
-                {"K02", "Khoa Tim mạch", "Tầng 3 - Khu nhà A", "02438521102", "BS.CKII Trần Quốc Tuấn", "Hoạt động", "Chẩn đoán, theo dõi tăng huyết áp, suy tim, mạch vành"},
-                {"K03", "Khoa Nhi", "Tầng 1 - Khu nhà B", "02438521103", "TS.BS Phạm Thu Hương", "Hoạt động", "Khám và điều trị bệnh lý nhi khoa dưới 16 tuổi"},
-                {"K04", "Khoa Ngoại tổng quát", "Tầng 4 - Khu nhà A", "02438521104", "ThS.BS Vũ Minh Đức", "Hoạt động", "Tiểu phẫu, phẫu thuật ngoại tiêu hóa - gan mật"},
-                {"K05", "Khoa Xét nghiệm", "Tầng 1 - Khu nhà C", "02438521105", "BS.CKI Nguyễn Lan Phương", "Hoạt động", "Xét nghiệm huyết học, sinh hóa máu, vi sinh"},
-                {"K06", "Khoa Đông y - PHCN", "Tầng 2 - Khu nhà B", "02438521106", "BS.CKI Trịnh Văn Hòa", "Tạm ngưng", "Đang bảo trì khu vật lý trị liệu"}
+
             },
             new String [] {
                 "Mã khoa", "Tên khoa", "Vị trí", "Số điện thoại", "Trưởng khoa", "Trạng thái", "Mô tả chức năng"
@@ -300,7 +512,7 @@ public class KhoaPanel extends javax.swing.JPanel {
         pnlDanhSachKhoa.add(scrKhoa);
 
         pnlBacSiThuocKhoa.setBackground(new java.awt.Color(255, 255, 255));
-        pnlBacSiThuocKhoa.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), "Danh sách bác sĩ thuộc khoa đang chọn: K01 - Khoa Nội tổng hợp (4 bác sĩ)", javax.swing.border.TitledBorder.DEFAULT_JUSTIFICATION, javax.swing.border.TitledBorder.DEFAULT_POSITION, new java.awt.Font("Segoe UI", 1, 13), new java.awt.Color(23, 107, 103)), javax.swing.BorderFactory.createEmptyBorder(6, 10, 8, 10))); // NOI18N
+        pnlBacSiThuocKhoa.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createTitledBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), "Danh sách bác sĩ thuộc khoa đang chọn", javax.swing.border.TitledBorder.DEFAULT_JUSTIFICATION, javax.swing.border.TitledBorder.DEFAULT_POSITION, new java.awt.Font("Segoe UI", 1, 13), new java.awt.Color(23, 107, 103)), javax.swing.BorderFactory.createEmptyBorder(6, 10, 8, 10))); // NOI18N
         pnlBacSiThuocKhoa.setLayout(new java.awt.BorderLayout());
 
         scrBacSiThuocKhoa.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)));
@@ -314,10 +526,7 @@ public class KhoaPanel extends javax.swing.JPanel {
         tblBacSiThuocKhoa.setSelectionForeground(new java.awt.Color(36, 52, 71));
         tblBacSiThuocKhoa.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {"BS002", "BS.CKII Lê Hoàng Nam", "Trưởng khoa - Nội tổng quát", "0912340987", "namlh.bs@medicare.vn", "Đang làm việc"},
-                {"BS008", "ThS.BS Nguyễn Thu Hà", "Nội tiêu hóa - Gan mật", "0983451209", "hant.bs@medicare.vn", "Đang làm việc"},
-                {"BS009", "BS.CKI Phan Văn Khải", "Nội hô hấp", "0904887123", "khaipv.bs@medicare.vn", "Đang làm việc"},
-                {"BS007", "BS. Đỗ Quang Huy", "Nội tiết - Đái tháo đường", "0915678901", "huydq.bs@medicare.vn", "Tạm nghỉ phép"}
+
             },
             new String [] {
                 "Mã bác sĩ", "Họ và tên bác sĩ", "Chuyên môn", "Số điện thoại", "Email công vụ", "Trạng thái"

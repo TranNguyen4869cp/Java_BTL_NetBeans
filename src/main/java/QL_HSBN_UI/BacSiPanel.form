@@ -258,70 +258,14 @@
                   <Color blue="47" green="34" red="24" type="rgb"/>
                 </Property>
                 <Property name="model" type="javax.swing.table.TableModel" editor="org.netbeans.modules.form.editors2.TableModelEditor">
-                  <Table columnCount="7" rowCount="7">
-                    <Column editable="false" title="M&#xe3; BS" type="java.lang.Object">
-                      <Data value="BS001"/>
-                      <Data value="BS002"/>
-                      <Data value="BS003"/>
-                      <Data value="BS004"/>
-                      <Data value="BS005"/>
-                      <Data value="BS006"/>
-                      <Data value="BS007"/>
-                    </Column>
-                    <Column editable="false" title="H&#x1ecd; v&#xe0; t&#xea;n b&#xe1;c s&#x129;" type="java.lang.Object">
-                      <Data value="BS.CKII Tr&#x1ea7;n Qu&#x1ed1;c Tu&#x1ea5;n"/>
-                      <Data value="BS.CKII L&#xea; Ho&#xe0;ng Nam"/>
-                      <Data value="TS.BS Ph&#x1ea1;m Thu H&#x1b0;&#x1a1;ng"/>
-                      <Data value="ThS.BS V&#x169; Minh &#x110;&#x1ee9;c"/>
-                      <Data value="BS.CKI Nguy&#x1ec5;n Lan Ph&#x1b0;&#x1a1;ng"/>
-                      <Data value="ThS.BS Ng&#xf4; Thanh T&#xf9;ng"/>
-                      <Data value="BS. &#x110;&#x1ed7; Quang Huy"/>
-                    </Column>
-                    <Column editable="false" title="Gi&#x1edb;i t&#xed;nh" type="java.lang.Object">
-                      <Data value="Nam"/>
-                      <Data value="Nam"/>
-                      <Data value="N&#x1eef;"/>
-                      <Data value="Nam"/>
-                      <Data value="N&#x1eef;"/>
-                      <Data value="Nam"/>
-                      <Data value="Nam"/>
-                    </Column>
-                    <Column editable="false" title="Chuy&#xea;n m&#xf4;n" type="java.lang.Object">
-                      <Data value="N&#x1ed9;i tim m&#x1ea1;ch"/>
-                      <Data value="N&#x1ed9;i t&#x1ed5;ng qu&#xe1;t"/>
-                      <Data value="Nhi h&#xf4; h&#x1ea5;p"/>
-                      <Data value="Ngo&#x1ea1;i ti&#xea;u h&#xf3;a"/>
-                      <Data value="Huy&#x1ebf;t h&#x1ecd;c - Sinh h&#xf3;a"/>
-                      <Data value="Tai M&#x169;i H&#x1ecd;ng"/>
-                      <Data value="N&#x1ed9;i ti&#x1ebf;t - &#x110;&#xe1;i th&#xe1;o &#x111;&#x1b0;&#x1edd;ng"/>
-                    </Column>
-                    <Column editable="false" title="Khoa c&#xf4;ng t&#xe1;c" type="java.lang.Object">
-                      <Data value="Khoa Tim m&#x1ea1;ch"/>
-                      <Data value="Khoa N&#x1ed9;i t&#x1ed5;ng h&#x1ee3;p"/>
-                      <Data value="Khoa Nhi"/>
-                      <Data value="Khoa Ngo&#x1ea1;i t&#x1ed5;ng qu&#xe1;t"/>
-                      <Data value="Khoa X&#xe9;t nghi&#x1ec7;m"/>
-                      <Data value="Khoa Tai M&#x169;i H&#x1ecd;ng"/>
-                      <Data value="Khoa N&#x1ed9;i t&#x1ed5;ng h&#x1ee3;p"/>
-                    </Column>
-                    <Column editable="false" title="S&#x1ed1; &#x111;i&#x1ec7;n tho&#x1ea1;i" type="java.lang.Object">
-                      <Data value="0903118245"/>
-                      <Data value="0912340987"/>
-                      <Data value="0988712345"/>
-                      <Data value="0945678123"/>
-                      <Data value="0977654321"/>
-                      <Data value="0936123789"/>
-                      <Data value="0915678901"/>
-                    </Column>
-                    <Column editable="false" title="Tr&#x1ea1;ng th&#xe1;i" type="java.lang.Object">
-                      <Data value="&#x110;ang l&#xe0;m vi&#x1ec7;c"/>
-                      <Data value="&#x110;ang l&#xe0;m vi&#x1ec7;c"/>
-                      <Data value="&#x110;ang l&#xe0;m vi&#x1ec7;c"/>
-                      <Data value="&#x110;ang l&#xe0;m vi&#x1ec7;c"/>
-                      <Data value="&#x110;ang l&#xe0;m vi&#x1ec7;c"/>
-                      <Data value="T&#x1ea1;m ngh&#x1ec9; ph&#xe9;p"/>
-                      <Data value="Ng&#x1eeb;ng c&#xf4;ng t&#xe1;c"/>
-                    </Column>
+                  <Table columnCount="7" rowCount="0">
+                    <Column editable="false" title="M&#xe3; BS" type="java.lang.Object"/>
+                    <Column editable="false" title="H&#x1ecd; v&#xe0; t&#xea;n b&#xe1;c s&#x129;" type="java.lang.Object"/>
+                    <Column editable="false" title="Gi&#x1edb;i t&#xed;nh" type="java.lang.Object"/>
+                    <Column editable="false" title="Chuy&#xea;n m&#xf4;n" type="java.lang.Object"/>
+                    <Column editable="false" title="Khoa c&#xf4;ng t&#xe1;c" type="java.lang.Object"/>
+                    <Column editable="false" title="S&#x1ed1; &#x111;i&#x1ec7;n tho&#x1ea1;i" type="java.lang.Object"/>
+                    <Column editable="false" title="Tr&#x1ea1;ng th&#xe1;i" type="java.lang.Object"/>
                   </Table>
                 </Property>
               </Properties>
@@ -526,7 +470,7 @@
             <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="47" green="34" red="24" type="rgb"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="BS001"/>
+            <Property name="text" type="java.lang.String" value=""/>
             <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
               <Border info="org.netbeans.modules.form.compat2.border.CompoundBorderInfo">
                 <CompoundBorder>
@@ -565,7 +509,7 @@
             <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="47" green="34" red="24" type="rgb"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="BS.CKII Tr&#x1ea7;n Qu&#x1ed1;c Tu&#x1ea5;n"/>
+            <Property name="text" type="java.lang.String" value=""/>
             <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
               <Border info="org.netbeans.modules.form.compat2.border.CompoundBorderInfo">
                 <CompoundBorder>
@@ -604,7 +548,7 @@
             <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="47" green="34" red="24" type="rgb"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="22/08/1979"/>
+            <Property name="text" type="java.lang.String" value=""/>
             <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
               <Border info="org.netbeans.modules.form.compat2.border.CompoundBorderInfo">
                 <CompoundBorder>
@@ -689,7 +633,7 @@
             <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="47" green="34" red="24" type="rgb"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="0903118245"/>
+            <Property name="text" type="java.lang.String" value=""/>
             <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
               <Border info="org.netbeans.modules.form.compat2.border.CompoundBorderInfo">
                 <CompoundBorder>
@@ -728,7 +672,7 @@
             <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="47" green="34" red="24" type="rgb"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="tuantq.bs@medicare.vn"/>
+            <Property name="text" type="java.lang.String" value=""/>
             <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
               <Border info="org.netbeans.modules.form.compat2.border.CompoundBorderInfo">
                 <CompoundBorder>
@@ -767,7 +711,7 @@
             <Property name="foreground" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
               <Color blue="47" green="34" red="24" type="rgb"/>
             </Property>
-            <Property name="text" type="java.lang.String" value="N&#x1ed9;i tim m&#x1ea1;ch - Can thi&#x1ec7;p m&#x1ea1;ch"/>
+            <Property name="text" type="java.lang.String" value=""/>
             <Property name="border" type="javax.swing.border.Border" editor="org.netbeans.modules.form.editors2.BorderEditor">
               <Border info="org.netbeans.modules.form.compat2.border.CompoundBorderInfo">
                 <CompoundBorder>

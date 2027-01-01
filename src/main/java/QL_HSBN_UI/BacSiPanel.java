@@ -1,6 +1,30 @@
 package QL_HSBN_UI;
 
+import QL_HSBN_Dao.BacSiDao;
+import QL_HSBN_Dao.KhoaDao;
+import QL_HSBN_Model.BacSi;
+import QL_HSBN_Model.Khoa;
+import java.sql.Date;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+
 public class BacSiPanel extends javax.swing.JPanel {
+
+    private static final DateTimeFormatter DISPLAY_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private final BacSiDao bacSiDao = new BacSiDao();
+    private final KhoaDao khoaDao = new KhoaDao();
+    private final Map<String, String> tenKhoaToMaKhoa = new LinkedHashMap<>();
+    private List<BacSi> currentList = new ArrayList<>();
 
     public BacSiPanel() {
         initComponents();
@@ -8,6 +32,234 @@ public class BacSiPanel extends javax.swing.JPanel {
         UITheme.styleTable(tblBacSi);
         UITheme.applyStatusRenderer(tblBacSi, 6);
         UITheme.setColumnWidths(tblBacSi, 58, 155, 62, 125, 125, 95, 105);
+        initEvents();
+        loadKhoaComboBoxes();
+        loadData();
+    }
+
+    private void initEvents() {
+        btnThem.addActionListener(e -> handleInsert());
+        btnCapNhat.addActionListener(e -> handleUpdate());
+        btnXoa.addActionListener(e -> handleDelete());
+        btnLamMoi.addActionListener(e -> clearForm());
+        btnTimKiem.addActionListener(e -> handleSearch());
+        tblBacSi.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                fillFormFromSelectedRow();
+            }
+        });
+    }
+
+    private void loadKhoaComboBoxes() {
+        try {
+            List<Khoa> dsKhoa = khoaDao.getAll();
+            if (dsKhoa.isEmpty()) {
+                return;
+            }
+            tenKhoaToMaKhoa.clear();
+            DefaultComboBoxModel<String> formModel = new DefaultComboBoxModel<>();
+            DefaultComboBoxModel<String> filterModel = new DefaultComboBoxModel<>();
+            filterModel.addElement("Tất cả khoa");
+            for (Khoa k : dsKhoa) {
+                tenKhoaToMaKhoa.put(k.getTenKhoa(), k.getMaKhoa());
+                formModel.addElement(k.getTenKhoa());
+                filterModel.addElement(k.getTenKhoa());
+            }
+            cboKhoa.setModel(formModel);
+            cboLocKhoa.setModel(filterModel);
+        } catch (Exception ex) {
+            // Giữ danh sách mẫu nếu chưa kết nối được CSDL
+        }
+    }
+
+    private void loadData() {
+        try {
+            currentList = bacSiDao.getAll();
+            renderTable(currentList);
+        } catch (Exception ex) {
+            // Giữ dữ liệu mẫu nếu chưa kết nối được CSDL
+        }
+    }
+
+    private void renderTable(List<BacSi> list) {
+        DefaultTableModel model = (DefaultTableModel) tblBacSi.getModel();
+        model.setRowCount(0);
+        for (BacSi bs : list) {
+            model.addRow(new Object[]{
+                bs.getMaBacSi(),
+                bs.getHoTen(),
+                bs.getGioiTinh(),
+                bs.getChuyenMon(),
+                bs.getTenKhoa(),
+                bs.getSoDienThoai(),
+                bs.getTrangThai()
+            });
+        }
+    }
+
+    private void fillFormFromSelectedRow() {
+        int row = tblBacSi.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        String ma = String.valueOf(tblBacSi.getValueAt(row, 0));
+        for (BacSi bs : currentList) {
+            if (ma.equals(bs.getMaBacSi())) {
+                txtMaBacSi.setText(bs.getMaBacSi());
+                txtHoTen.setText(bs.getHoTen());
+                txtNgaySinh.setText(bs.getNgaySinh() != null ? bs.getNgaySinh().toLocalDate().format(DISPLAY_DATE) : "");
+                if ("Nữ".equalsIgnoreCase(bs.getGioiTinh())) {
+                    rdoNu.setSelected(true);
+                } else {
+                    rdoNam.setSelected(true);
+                }
+                txtSoDienThoai.setText(bs.getSoDienThoai());
+                txtEmail.setText(bs.getEmail() != null ? bs.getEmail() : "");
+                txtChuyenMon.setText(bs.getChuyenMon());
+                cboKhoa.setSelectedItem(bs.getTenKhoa());
+                cboTrangThai.setSelectedItem(bs.getTrangThai());
+                return;
+            }
+        }
+        txtMaBacSi.setText(ma);
+        txtHoTen.setText(String.valueOf(tblBacSi.getValueAt(row, 1)));
+        if ("Nữ".equalsIgnoreCase(String.valueOf(tblBacSi.getValueAt(row, 2)))) {
+            rdoNu.setSelected(true);
+        } else {
+            rdoNam.setSelected(true);
+        }
+        txtChuyenMon.setText(String.valueOf(tblBacSi.getValueAt(row, 3)));
+        cboKhoa.setSelectedItem(String.valueOf(tblBacSi.getValueAt(row, 4)));
+        txtSoDienThoai.setText(String.valueOf(tblBacSi.getValueAt(row, 5)));
+        cboTrangThai.setSelectedItem(String.valueOf(tblBacSi.getValueAt(row, 6)));
+    }
+
+    private Date parseNgaySinh(String text) {
+        String trimmed = text.trim();
+        try {
+            return Date.valueOf(LocalDate.parse(trimmed, DISPLAY_DATE));
+        } catch (DateTimeParseException ex) {
+            try {
+                return Date.valueOf(LocalDate.parse(trimmed));
+            } catch (DateTimeParseException ex2) {
+                return null;
+            }
+        }
+    }
+
+    private BacSi readForm() {
+        String ma = txtMaBacSi.getText().trim();
+        String hoTen = txtHoTen.getText().trim();
+        String ngaySinhStr = txtNgaySinh.getText().trim();
+        String gioiTinh = rdoNu.isSelected() ? "Nữ" : "Nam";
+        String sdt = txtSoDienThoai.getText().trim();
+        String email = txtEmail.getText().trim();
+        String chuyenMon = txtChuyenMon.getText().trim();
+        String tenKhoa = String.valueOf(cboKhoa.getSelectedItem());
+        String maKhoa = tenKhoaToMaKhoa.get(tenKhoa);
+        String trangThai = String.valueOf(cboTrangThai.getSelectedItem());
+
+        if (ma.isEmpty() || hoTen.isEmpty() || ngaySinhStr.isEmpty() || sdt.isEmpty() || chuyenMon.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng nhập đầy đủ các trường bắt buộc (*).", "Thiếu thông tin", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        Date ngaySinh = parseNgaySinh(ngaySinhStr);
+        if (ngaySinh == null) {
+            JOptionPane.showMessageDialog(this, "Ngày sinh không hợp lệ (định dạng dd/MM/yyyy, ví dụ 22/08/1979).", "Sai định dạng", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        if (maKhoa == null) {
+            JOptionPane.showMessageDialog(this, "Chưa có dữ liệu Khoa tương ứng trong CSDL. Vui lòng thêm Khoa trước.", "Thiếu dữ liệu Khoa", JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+        return new BacSi(ma, hoTen, ngaySinh, gioiTinh, sdt, email, chuyenMon, maKhoa, tenKhoa, trangThai, null);
+    }
+
+    private void handleInsert() {
+        BacSi bs = readForm();
+        if (bs == null) {
+            return;
+        }
+        try {
+            if (bacSiDao.insert(bs)) {
+                JOptionPane.showMessageDialog(this, "Thêm bác sĩ thành công.");
+                loadData();
+                clearForm();
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi thêm bác sĩ: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleUpdate() {
+        BacSi bs = readForm();
+        if (bs == null) {
+            return;
+        }
+        try {
+            if (bacSiDao.update(bs)) {
+                JOptionPane.showMessageDialog(this, "Cập nhật bác sĩ thành công.");
+                loadData();
+            } else {
+                JOptionPane.showMessageDialog(this, "Không tìm thấy mã bác sĩ để cập nhật.");
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi cập nhật bác sĩ: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleDelete() {
+        String ma = txtMaBacSi.getText().trim();
+        if (ma.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Vui lòng chọn hoặc nhập mã bác sĩ cần xóa.");
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this, "Xác nhận xóa bác sĩ " + ma + "?", "Xác nhận", JOptionPane.YES_NO_OPTION);
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            if (bacSiDao.delete(ma)) {
+                JOptionPane.showMessageDialog(this, "Xóa bác sĩ thành công.");
+                loadData();
+                clearForm();
+            } else {
+                JOptionPane.showMessageDialog(this, "Không tìm thấy mã bác sĩ để xóa.");
+            }
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi xóa bác sĩ: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleSearch() {
+        try {
+            String keyword = txtTimKiem.getText();
+            String khoa = String.valueOf(cboLocKhoa.getSelectedItem());
+            String trangThai = String.valueOf(cboLocTrangThai.getSelectedItem());
+            currentList = bacSiDao.search(keyword, khoa, trangThai);
+            renderTable(currentList);
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Lỗi tìm kiếm bác sĩ: " + ex.getMessage(), "Lỗi CSDL", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void clearForm() {
+        txtMaBacSi.setText("");
+        txtHoTen.setText("");
+        txtNgaySinh.setText("");
+        rdoNam.setSelected(true);
+        txtSoDienThoai.setText("");
+        txtEmail.setText("");
+        txtChuyenMon.setText("");
+        loadKhoaComboBoxes();
+        if (cboKhoa.getItemCount() > 0) {
+            cboKhoa.setSelectedIndex(0);
+        }
+        if (cboTrangThai.getItemCount() > 0) {
+            cboTrangThai.setSelectedIndex(0);
+        }
+        txtTimKiem.setText("");
+        tblBacSi.clearSelection();
     }
 
     @SuppressWarnings("unchecked")
@@ -66,7 +318,7 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         cboLocKhoa.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         cboLocKhoa.setForeground(new java.awt.Color(36, 52, 71));
-        cboLocKhoa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Tất cả khoa", "Khoa Tim mạch", "Khoa Nội tổng hợp", "Khoa Ngoại tổng quát", "Khoa Nhi", "Khoa Xét nghiệm" }));
+        cboLocKhoa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Tất cả khoa" }));
         cboLocKhoa.setPreferredSize(new java.awt.Dimension(155, 30));
 
         cboLocTrangThai.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
@@ -94,13 +346,7 @@ public class BacSiPanel extends javax.swing.JPanel {
         tblBacSi.setSelectionForeground(new java.awt.Color(36, 52, 71));
         tblBacSi.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {
-                {"BS001", "BS.CKII Trần Quốc Tuấn", "Nam", "Nội tim mạch", "Khoa Tim mạch", "0903118245", "Đang làm việc"},
-                {"BS002", "BS.CKII Lê Hoàng Nam", "Nam", "Nội tổng quát", "Khoa Nội tổng hợp", "0912340987", "Đang làm việc"},
-                {"BS003", "TS.BS Phạm Thu Hương", "Nữ", "Nhi hô hấp", "Khoa Nhi", "0988712345", "Đang làm việc"},
-                {"BS004", "ThS.BS Vũ Minh Đức", "Nam", "Ngoại tiêu hóa", "Khoa Ngoại tổng quát", "0945678123", "Đang làm việc"},
-                {"BS005", "BS.CKI Nguyễn Lan Phương", "Nữ", "Huyết học - Sinh hóa", "Khoa Xét nghiệm", "0977654321", "Đang làm việc"},
-                {"BS006", "ThS.BS Ngô Thanh Tùng", "Nam", "Tai Mũi Họng", "Khoa Tai Mũi Họng", "0936123789", "Tạm nghỉ phép"},
-                {"BS007", "BS. Đỗ Quang Huy", "Nam", "Nội tiết - Đái tháo đường", "Khoa Nội tổng hợp", "0915678901", "Ngừng công tác"}
+
             },
             new String [] {
                 "Mã BS", "Họ và tên bác sĩ", "Giới tính", "Chuyên môn", "Khoa công tác", "Số điện thoại", "Trạng thái"
@@ -161,7 +407,6 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         txtMaBacSi.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtMaBacSi.setForeground(new java.awt.Color(36, 52, 71));
-        txtMaBacSi.setText("BS001");
         txtMaBacSi.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtMaBacSi.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -171,7 +416,6 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         txtHoTen.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtHoTen.setForeground(new java.awt.Color(36, 52, 71));
-        txtHoTen.setText("BS.CKII Trần Quốc Tuấn");
         txtHoTen.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtHoTen.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -181,7 +425,6 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         txtNgaySinh.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtNgaySinh.setForeground(new java.awt.Color(36, 52, 71));
-        txtNgaySinh.setText("22/08/1979");
         txtNgaySinh.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtNgaySinh.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -208,7 +451,6 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         txtSoDienThoai.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtSoDienThoai.setForeground(new java.awt.Color(36, 52, 71));
-        txtSoDienThoai.setText("0903118245");
         txtSoDienThoai.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtSoDienThoai.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -218,7 +460,6 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         txtEmail.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtEmail.setForeground(new java.awt.Color(36, 52, 71));
-        txtEmail.setText("tuantq.bs@medicare.vn");
         txtEmail.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtEmail.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -228,7 +469,6 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         txtChuyenMon.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         txtChuyenMon.setForeground(new java.awt.Color(36, 52, 71));
-        txtChuyenMon.setText("Nội tim mạch - Can thiệp mạch");
         txtChuyenMon.setBorder(javax.swing.BorderFactory.createCompoundBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(213, 223, 229)), javax.swing.BorderFactory.createEmptyBorder(4, 8, 4, 8)));
         txtChuyenMon.setPreferredSize(new java.awt.Dimension(160, 30));
 
@@ -238,7 +478,7 @@ public class BacSiPanel extends javax.swing.JPanel {
 
         cboKhoa.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
         cboKhoa.setForeground(new java.awt.Color(36, 52, 71));
-        cboKhoa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "Khoa Tim mạch", "Khoa Nội tổng hợp", "Khoa Ngoại tổng quát", "Khoa Nhi", "Khoa Xét nghiệm", "Khoa Tai Mũi Họng" }));
+        cboKhoa.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { }));
         cboKhoa.setPreferredSize(new java.awt.Dimension(160, 30));
 
         lblTrangThai.setFont(new java.awt.Font("Segoe UI", 0, 13)); // NOI18N
