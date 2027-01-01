@@ -1,10 +1,27 @@
 package QL_HSBN_UI;
 
+import QL_HSBN_Dao.PhieuKhamDao;
+import QL_HSBN_Model.PhieuKham;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.swing.JOptionPane;
+import javax.swing.table.DefaultTableModel;
+
 /**
  * Giao dien PhieuKhamPanel - He thong Quan ly Ho so Benh nhan MediCare.
  * Tuong thich 100% voi Apache NetBeans GUI Builder (Matisse).
  */
 public class PhieuKhamPanel extends javax.swing.JPanel {
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private final PhieuKhamDao phieuKhamDao = new PhieuKhamDao();
+    private final Map<String, String[]> benhNhanBannerMap = new HashMap<>();
 
     public PhieuKhamPanel() {
         initComponents();
@@ -12,6 +29,7 @@ public class PhieuKhamPanel extends javax.swing.JPanel {
         UITheme.styleTable(tblPhieuKham);
         UITheme.applyStatusRenderer(tblPhieuKham, 9);
         UITheme.setColumnWidths(tblPhieuKham, 78, 76, 135, 135, 88, 110, 95, 72, 195, 95);
+        initLogic();
     }
 
     @SuppressWarnings("unchecked")
@@ -522,6 +540,365 @@ public class PhieuKhamPanel extends javax.swing.JPanel {
                 .addComponent(pnlDanhSachPhieuKham, 0, 350, Short.MAX_VALUE))
         );
     }// </editor-fold>//GEN-END:initComponents
+
+    private void initLogic() {
+        initBannerData();
+        loadTable(phieuKhamDao.getAll());
+        if (tblPhieuKham.getRowCount() > 0) {
+            tblPhieuKham.setRowSelectionInterval(0, 0);
+            fillFormFromSelectedRow();
+        } else {
+            updatePatientBanner();
+        }
+
+        tblPhieuKham.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                fillFormFromSelectedRow();
+            }
+        });
+
+        cboBenhNhan.addActionListener(e -> updatePatientBanner());
+
+        btnTimKiem.addActionListener(e -> applyFilter());
+        cboLocTrangThai.addActionListener(e -> applyFilter());
+        txtTimKiem.addActionListener(e -> applyFilter());
+
+        btnThem.addActionListener(e -> handleThem());
+        btnCapNhat.addActionListener(e -> handleCapNhat());
+        btnXoa.addActionListener(e -> handleXoa());
+        btnLamMoi.addActionListener(e -> handleLamMoi());
+    }
+
+    private void initBannerData() {
+        benhNhanBannerMap.put("BN001", new String[]{"BN001", "Nguyễn Văn Hải", "14/05/1986 - Nam", "BHYT 80% (Còn hạn)  |  Cảnh báo: Dị ứng Penicillin"});
+        benhNhanBannerMap.put("BN002", new String[]{"BN002", "Trần Thị Mai Anh", "22/09/1992 - Nữ", "BHYT 80% (Còn hạn)  |  Chưa ghi nhận dị ứng"});
+        benhNhanBannerMap.put("BN003", new String[]{"BN003", "Lê Quang Vinh", "08/11/1978 - Nam", "BHYT 100% (Còn hạn)  |  Tiền sử: Đái tháo đường type 2"});
+        benhNhanBannerMap.put("BN004", new String[]{"BN004", "Phạm Hoàng Yến", "19/03/2018 - Nữ", "BHYT Trẻ em 100%  |  Chưa ghi nhận dị ứng"});
+        benhNhanBannerMap.put("BN005", new String[]{"BN005", "Vũ Đình Trọng", "03/07/1969 - Nam", "BHYT 80% (Còn hạn)  |  Cảnh báo: Tăng huyết áp"});
+        benhNhanBannerMap.put("BN007", new String[]{"BN007", "Hoàng Minh Đức", "12/01/1984 - Nam", "Khám dịch vụ  |  Chưa ghi nhận dị ứng"});
+    }
+
+    private void updatePatientBanner() {
+        String selected = String.valueOf(cboBenhNhan.getSelectedItem());
+        String maBN = parseCodePrefix(selected);
+        String[] info = benhNhanBannerMap.get(maBN);
+        if (info != null) {
+            txtBannerMaBN.setText(info[0]);
+            txtBannerHoTen.setText(info[1]);
+            txtBannerNgaySinh.setText(info[2]);
+            txtBannerLuuY.setText(info[3]);
+        } else {
+            txtBannerMaBN.setText(maBN);
+            txtBannerHoTen.setText(parseNameAfterCode(selected));
+            txtBannerNgaySinh.setText("Chưa cập nhật");
+            txtBannerLuuY.setText("Chưa có thông tin BHYT / dị ứng");
+        }
+    }
+
+    private void loadTable(List<PhieuKham> danhSach) {
+        DefaultTableModel model = (DefaultTableModel) tblPhieuKham.getModel();
+        model.setRowCount(0);
+        for (PhieuKham pk : danhSach) {
+            model.addRow(new Object[]{
+                pk.getMaPhieuKham(),
+                pk.getMaLichHen(),
+                pk.getTenBenhNhan(),
+                pk.getTenBacSi(),
+                pk.getNgayKham(),
+                pk.getCaoNangDisplay(),
+                pk.getHuyetAp(),
+                pk.getNhietDo(),
+                pk.getTrieuChung(),
+                pk.getTrangThai()
+            });
+        }
+    }
+
+    private void applyFilter() {
+        String tuKhoa = txtTimKiem.getText().trim();
+        String trangThai = String.valueOf(cboLocTrangThai.getSelectedItem());
+        loadTable(phieuKhamDao.filter(tuKhoa, trangThai));
+    }
+
+    private void fillFormFromSelectedRow() {
+        int row = tblPhieuKham.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        String maPK = String.valueOf(tblPhieuKham.getValueAt(row, 0));
+        PhieuKham pk = phieuKhamDao.findById(maPK);
+        if (pk == null) {
+            return;
+        }
+        txtMaPhieuKham.setText(pk.getMaPhieuKham());
+        selectComboItemContaining(cboBenhNhan, pk.getMaBenhNhan(), pk.getTenBenhNhan());
+        selectComboItemContaining(cboBacSi, pk.getMaBacSi(), extractCoreName(pk.getTenBacSi()));
+        if ("Trực tiếp".equalsIgnoreCase(pk.getMaLichHen())) {
+            selectComboItemContaining(cboLichHen, "Trực tiếp", "Tiếp nhận trực tiếp");
+        } else {
+            selectComboItemContaining(cboLichHen, pk.getMaLichHen(), pk.getMaLichHen());
+        }
+        txtNgayKham.setText(pk.getNgayKham());
+        cboTrangThai.setSelectedItem(pk.getTrangThai());
+
+        String cao = (pk.getChieuCao() == (long) pk.getChieuCao())
+                ? String.valueOf((long) pk.getChieuCao())
+                : String.valueOf(pk.getChieuCao());
+        txtChieuCao.setText(cao);
+        txtCanNang.setText(String.valueOf(pk.getCanNang()));
+        txtHuyetAp.setText(pk.getHuyetAp());
+        txtNhietDo.setText(pk.getNhietDo());
+        txtTrieuChung.setText(pk.getTrieuChung());
+
+        updatePatientBanner();
+    }
+
+    private void handleThem() {
+        PhieuKham pk = readForm();
+        if (pk == null) {
+            return;
+        }
+        if (phieuKhamDao.findById(pk.getMaPhieuKham()) != null) {
+            showError("Mã phiếu khám \"" + pk.getMaPhieuKham() + "\" đã tồn tại.");
+            txtMaPhieuKham.requestFocus();
+            return;
+        }
+        if (phieuKhamDao.insert(pk)) {
+            applyFilter();
+            selectRowByMa(pk.getMaPhieuKham());
+            JOptionPane.showMessageDialog(this, "Thêm phiếu khám thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleCapNhat() {
+        PhieuKham pk = readForm();
+        if (pk == null) {
+            return;
+        }
+        if (phieuKhamDao.findById(pk.getMaPhieuKham()) == null) {
+            showError("Không tìm thấy mã phiếu khám \"" + pk.getMaPhieuKham() + "\" để cập nhật.");
+            return;
+        }
+        if (phieuKhamDao.update(pk)) {
+            applyFilter();
+            selectRowByMa(pk.getMaPhieuKham());
+            JOptionPane.showMessageDialog(this, "Cập nhật phiếu khám thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleXoa() {
+        String maPK = getSelectedOrFormMaPK();
+        if (maPK == null || maPK.isEmpty()) {
+            showError("Vui lòng chọn phiếu khám cần xóa.");
+            return;
+        }
+        if (phieuKhamDao.findById(maPK) == null) {
+            showError("Không tìm thấy phiếu khám \"" + maPK + "\".");
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc chắn muốn xóa phiếu khám " + maPK + "?",
+                "Xác nhận xóa", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm == JOptionPane.YES_OPTION && phieuKhamDao.delete(maPK)) {
+            handleLamMoi();
+            JOptionPane.showMessageDialog(this, "Đã xóa phiếu khám " + maPK + ".", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleLamMoi() {
+        txtTimKiem.setText("");
+        cboLocTrangThai.setSelectedIndex(0);
+
+        txtMaPhieuKham.setText(phieuKhamDao.generateNextId());
+        if (cboBenhNhan.getItemCount() > 0) {
+            cboBenhNhan.setSelectedIndex(0);
+        }
+        if (cboBacSi.getItemCount() > 0) {
+            cboBacSi.setSelectedIndex(0);
+        }
+        if (cboLichHen.getItemCount() > 0) {
+            cboLichHen.setSelectedIndex(0);
+        }
+        txtNgayKham.setText("18/12/2026");
+        cboTrangThai.setSelectedItem("Chờ khám");
+        txtChieuCao.setText("");
+        txtCanNang.setText("");
+        txtHuyetAp.setText("");
+        txtNhietDo.setText("");
+        txtTrieuChung.setText("");
+
+        updatePatientBanner();
+        applyFilter();
+        tblPhieuKham.clearSelection();
+    }
+
+    private PhieuKham readForm() {
+        String maPK = txtMaPhieuKham.getText().trim();
+        if (maPK.isEmpty()) {
+            showError("Vui lòng nhập mã phiếu khám.");
+            txtMaPhieuKham.requestFocus();
+            return null;
+        }
+
+        String ngayKham = txtNgayKham.getText().trim();
+        if (!isValidDate(ngayKham)) {
+            showError("Ngày khám phải đúng định dạng dd/MM/yyyy (ví dụ: 18/12/2026).");
+            txtNgayKham.requestFocus();
+            return null;
+        }
+
+        double chieuCao = 0;
+        if (!txtChieuCao.getText().trim().isEmpty()) {
+            try {
+                chieuCao = Double.parseDouble(txtChieuCao.getText().trim());
+                if (chieuCao <= 0) {
+                    showError("Chiều cao phải lớn hơn 0.");
+                    txtChieuCao.requestFocus();
+                    return null;
+                }
+            } catch (NumberFormatException e) {
+                showError("Chiều cao phải là số hợp lệ.");
+                txtChieuCao.requestFocus();
+                return null;
+            }
+        }
+
+        double canNang = 0;
+        if (!txtCanNang.getText().trim().isEmpty()) {
+            try {
+                canNang = Double.parseDouble(txtCanNang.getText().trim());
+                if (canNang <= 0) {
+                    showError("Cân nặng phải lớn hơn 0.");
+                    txtCanNang.requestFocus();
+                    return null;
+                }
+            } catch (NumberFormatException e) {
+                showError("Cân nặng phải là số hợp lệ.");
+                txtCanNang.requestFocus();
+                return null;
+            }
+        }
+
+        String huyetAp = txtHuyetAp.getText().trim();
+        if (huyetAp.isEmpty()) {
+            showError("Vui lòng nhập chỉ số huyết áp.");
+            txtHuyetAp.requestFocus();
+            return null;
+        }
+
+        String nhietDo = txtNhietDo.getText().trim();
+        if (nhietDo.isEmpty()) {
+            showError("Vui lòng nhập nhiệt độ cơ thể.");
+            txtNhietDo.requestFocus();
+            return null;
+        }
+
+        String trieuChung = txtTrieuChung.getText().trim();
+        if (trieuChung.isEmpty()) {
+            showError("Vui lòng nhập triệu chứng ban đầu.");
+            txtTrieuChung.requestFocus();
+            return null;
+        }
+
+        String bnItem = String.valueOf(cboBenhNhan.getSelectedItem());
+        String maBN = parseCodePrefix(bnItem);
+        String tenBN = parseNameAfterCode(bnItem);
+
+        String bsItem = String.valueOf(cboBacSi.getSelectedItem());
+        String maBS = parseCodePrefix(bsItem);
+        String tenBS = formatShortDoctorName(bsItem);
+
+        String lhItem = String.valueOf(cboLichHen.getSelectedItem());
+        String maLH = lhItem.toLowerCase().contains("trực tiếp") ? "Trực tiếp" : parseCodePrefix(lhItem);
+
+        String trangThai = String.valueOf(cboTrangThai.getSelectedItem());
+
+        return new PhieuKham(maPK, maLH, maBN, tenBN, maBS, tenBS, ngayKham,
+                chieuCao, canNang, huyetAp, nhietDo, trieuChung, trangThai);
+    }
+
+    private String getSelectedOrFormMaPK() {
+        int row = tblPhieuKham.getSelectedRow();
+        if (row >= 0) {
+            return String.valueOf(tblPhieuKham.getValueAt(row, 0));
+        }
+        return txtMaPhieuKham.getText().trim();
+    }
+
+    private void selectRowByMa(String maPK) {
+        for (int i = 0; i < tblPhieuKham.getRowCount(); i++) {
+            if (maPK.equalsIgnoreCase(String.valueOf(tblPhieuKham.getValueAt(i, 0)))) {
+                tblPhieuKham.setRowSelectionInterval(i, i);
+                fillFormFromSelectedRow();
+                return;
+            }
+        }
+    }
+
+    private void selectComboItemContaining(javax.swing.JComboBox<String> combo, String code, String fallbackName) {
+        for (int i = 0; i < combo.getItemCount(); i++) {
+            String item = combo.getItemAt(i);
+            if ((code != null && !code.isEmpty() && item.contains(code))
+                    || (fallbackName != null && !fallbackName.isEmpty() && item.toLowerCase().contains(fallbackName.toLowerCase()))) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private String parseCodePrefix(String item) {
+        if (item == null) {
+            return "";
+        }
+        int idx = item.indexOf(" - ");
+        return idx > 0 ? item.substring(0, idx).trim() : "";
+    }
+
+    private String parseNameAfterCode(String item) {
+        if (item == null) {
+            return "";
+        }
+        int idx = item.indexOf(" - ");
+        return idx > 0 ? item.substring(idx + 3).trim() : item.trim();
+    }
+
+    private String formatShortDoctorName(String item) {
+        if (item == null) {
+            return "";
+        }
+        int idx = item.indexOf(" - ");
+        String after = idx > 0 ? item.substring(idx + 3) : item;
+        String core = extractCoreName(after);
+        return core.startsWith("BS.") ? core : "BS. " + core;
+    }
+
+    private String extractCoreName(String text) {
+        if (text == null) {
+            return "";
+        }
+        String cleaned = text.replace("BS.CKII", "")
+                .replace("TS.BS", "")
+                .replace("ThS.BS", "")
+                .replace("BS.", "");
+        int paren = cleaned.indexOf('(');
+        if (paren > 0) {
+            cleaned = cleaned.substring(0, paren);
+        }
+        return cleaned.trim();
+    }
+
+    private boolean isValidDate(String dateStr) {
+        try {
+            LocalDate.parse(dateStr, DATE_FORMATTER);
+            return true;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(this, message, "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+    }
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables

@@ -1,10 +1,26 @@
 package QL_HSBN_UI;
 
+import QL_HSBN_Dao.LichHenDao;
+import QL_HSBN_Model.LichHen;
+import java.awt.Window;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.List;
+import javax.swing.JOptionPane;
+import javax.swing.SwingUtilities;
+import javax.swing.table.DefaultTableModel;
+
 /**
  * Giao dien LichHenPanel - He thong Quan ly Ho so Benh nhan MediCare.
  * Tuong thich 100% voi Apache NetBeans GUI Builder (Matisse).
  */
 public class LichHenPanel extends javax.swing.JPanel {
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private final LichHenDao lichHenDao = new LichHenDao();
 
     public LichHenPanel() {
         initComponents();
@@ -12,7 +28,7 @@ public class LichHenPanel extends javax.swing.JPanel {
         UITheme.styleTable(tblLichHen);
         UITheme.applyStatusRenderer(tblLichHen, 6);
         UITheme.setColumnWidths(tblLichHen, 76, 74, 145, 128, 88, 150, 122);
-        tblLichHen.setRowSelectionInterval(1, 1);
+        initLogic();
     }
 
     @SuppressWarnings("unchecked")
@@ -434,6 +450,355 @@ public class LichHenPanel extends javax.swing.JPanel {
                     .addComponent(pnlThongTinDatLich, 0, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)))
         );
     }// </editor-fold>//GEN-END:initComponents
+
+    private void initLogic() {
+        loadTable(lichHenDao.filter(txtNgayXemLich.getText(), null, null, null));
+        if (tblLichHen.getRowCount() > 1) {
+            tblLichHen.setRowSelectionInterval(1, 1);
+            fillFormFromSelectedRow();
+        } else if (tblLichHen.getRowCount() > 0) {
+            tblLichHen.setRowSelectionInterval(0, 0);
+            fillFormFromSelectedRow();
+        }
+
+        tblLichHen.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                fillFormFromSelectedRow();
+            }
+        });
+
+        btnXemLich.addActionListener(e -> applyFilter());
+        cboLocBacSi.addActionListener(e -> applyFilter());
+        cboLocTrangThai.addActionListener(e -> applyFilter());
+        txtTimKiem.addActionListener(e -> applyFilter());
+
+        btnThem.addActionListener(e -> handleThem());
+        btnCapNhat.addActionListener(e -> handleCapNhat());
+        btnXoa.addActionListener(e -> handleXoa());
+        btnLamMoi.addActionListener(e -> handleLamMoi());
+
+        btnXacNhanLich.addActionListener(e -> handleXacNhanLich());
+        btnChuyenSangKham.addActionListener(e -> handleChuyenSangKham());
+        btnHuyLich.addActionListener(e -> handleHuyLich());
+    }
+
+    private void loadTable(List<LichHen> danhSach) {
+        DefaultTableModel model = (DefaultTableModel) tblLichHen.getModel();
+        model.setRowCount(0);
+        for (LichHen lh : danhSach) {
+            model.addRow(new Object[]{
+                lh.getGioKham(),
+                lh.getMaLichHen(),
+                lh.getBenhNhanDisplay(),
+                lh.getTenBacSi(),
+                lh.getNgayKham(),
+                lh.getLyDoKham(),
+                lh.getTrangThai()
+            });
+        }
+    }
+
+    private void applyFilter() {
+        String ngay = txtNgayXemLich.getText().trim();
+        String bacSi = (String) cboLocBacSi.getSelectedItem();
+        String trangThai = (String) cboLocTrangThai.getSelectedItem();
+        String tuKhoa = txtTimKiem.getText().trim();
+        loadTable(lichHenDao.filter(ngay, bacSi, trangThai, tuKhoa));
+    }
+
+    private void fillFormFromSelectedRow() {
+        int row = tblLichHen.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        String maLH = String.valueOf(tblLichHen.getValueAt(row, 1));
+        LichHen lh = lichHenDao.findById(maLH);
+        if (lh == null) {
+            return;
+        }
+        txtMaLichHen.setText(lh.getMaLichHen());
+        selectComboItemContaining(cboBenhNhan, lh.getMaBenhNhan(), lh.getTenBenhNhan());
+        selectComboItemContaining(cboBacSi, lh.getMaBacSi(), extractCoreName(lh.getTenBacSi()));
+        txtNgayKham.setText(lh.getNgayKham());
+        cboGioKham.setSelectedItem(lh.getGioKham());
+        cboTrangThai.setSelectedItem(lh.getTrangThai());
+        txtLyDoKham.setText(lh.getLyDoKham());
+    }
+
+    private void handleThem() {
+        LichHen lh = readForm(false);
+        if (lh == null) {
+            return;
+        }
+        if (lichHenDao.findById(lh.getMaLichHen()) != null) {
+            showError("Mã lịch hẹn \"" + lh.getMaLichHen() + "\" đã tồn tại.");
+            txtMaLichHen.requestFocus();
+            return;
+        }
+        if (lichHenDao.hasConflict(lh.getMaBacSi(), lh.getTenBacSi(), lh.getNgayKham(), lh.getGioKham(), null)) {
+            showError("Bác sĩ " + lh.getTenBacSi() + " đã có lịch hẹn vào " + lh.getGioKham() + " ngày " + lh.getNgayKham() + ".");
+            return;
+        }
+        if (lichHenDao.insert(lh)) {
+            applyFilter();
+            selectRowByMa(lh.getMaLichHen());
+            JOptionPane.showMessageDialog(this, "Thêm lịch hẹn thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleCapNhat() {
+        LichHen lh = readForm(true);
+        if (lh == null) {
+            return;
+        }
+        if (lichHenDao.findById(lh.getMaLichHen()) == null) {
+            showError("Không tìm thấy mã lịch hẹn \"" + lh.getMaLichHen() + "\" để cập nhật.");
+            return;
+        }
+        if (lichHenDao.hasConflict(lh.getMaBacSi(), lh.getTenBacSi(), lh.getNgayKham(), lh.getGioKham(), lh.getMaLichHen())) {
+            showError("Bác sĩ " + lh.getTenBacSi() + " đã có lịch hẹn khác vào khung giờ này.");
+            return;
+        }
+        if (lichHenDao.update(lh)) {
+            applyFilter();
+            selectRowByMa(lh.getMaLichHen());
+            JOptionPane.showMessageDialog(this, "Cập nhật lịch hẹn thành công!", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleXoa() {
+        String maLH = getSelectedOrFormMaLH();
+        if (maLH == null || maLH.isEmpty()) {
+            showError("Vui lòng chọn lịch hẹn cần xóa.");
+            return;
+        }
+        if (lichHenDao.findById(maLH) == null) {
+            showError("Không tìm thấy lịch hẹn \"" + maLH + "\".");
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc chắn muốn xóa lịch hẹn " + maLH + "?",
+                "Xác nhận xóa", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm == JOptionPane.YES_OPTION && lichHenDao.delete(maLH)) {
+            handleLamMoi();
+            JOptionPane.showMessageDialog(this, "Đã xóa lịch hẹn " + maLH + ".", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleLamMoi() {
+        txtNgayXemLich.setText("18/12/2026");
+        cboLocBacSi.setSelectedIndex(0);
+        cboLocTrangThai.setSelectedIndex(0);
+        txtTimKiem.setText("");
+
+        txtMaLichHen.setText(lichHenDao.generateNextId());
+        if (cboBenhNhan.getItemCount() > 0) {
+            cboBenhNhan.setSelectedIndex(0);
+        }
+        if (cboBacSi.getItemCount() > 0) {
+            cboBacSi.setSelectedIndex(0);
+        }
+        txtNgayKham.setText("18/12/2026");
+        if (cboGioKham.getItemCount() > 0) {
+            cboGioKham.setSelectedIndex(0);
+        }
+        cboTrangThai.setSelectedItem("Chờ xác nhận");
+        txtLyDoKham.setText("");
+
+        applyFilter();
+        tblLichHen.clearSelection();
+    }
+
+    private void handleXacNhanLich() {
+        String maLH = getSelectedOrFormMaLH();
+        LichHen lh = lichHenDao.findById(maLH);
+        if (lh == null) {
+            showError("Vui lòng chọn một lịch hẹn trong bảng.");
+            return;
+        }
+        if ("Đã hủy".equalsIgnoreCase(lh.getTrangThai())) {
+            showError("Không thể xác nhận lịch hẹn đã hủy.");
+            return;
+        }
+        if ("Đã chuyển khám".equalsIgnoreCase(lh.getTrangThai())) {
+            showError("Lịch hẹn này đã được chuyển sang khám.");
+            return;
+        }
+        lichHenDao.updateTrangThai(maLH, "Đã xác nhận");
+        applyFilter();
+        selectRowByMa(maLH);
+        JOptionPane.showMessageDialog(this, "Đã xác nhận lịch hẹn " + maLH + ".", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void handleChuyenSangKham() {
+        String maLH = getSelectedOrFormMaLH();
+        LichHen lh = lichHenDao.findById(maLH);
+        if (lh == null) {
+            showError("Vui lòng chọn một lịch hẹn trong bảng.");
+            return;
+        }
+        if ("Đã hủy".equalsIgnoreCase(lh.getTrangThai())) {
+            showError("Không thể chuyển khám cho lịch hẹn đã hủy.");
+            return;
+        }
+        lichHenDao.updateTrangThai(maLH, "Đã chuyển khám");
+        applyFilter();
+        selectRowByMa(maLH);
+
+        Window win = SwingUtilities.getWindowAncestor(this);
+        if (win instanceof MainFrame mainFrame) {
+            int choice = JOptionPane.showConfirmDialog(this,
+                    "Đã chuyển lịch hẹn " + maLH + " sang trạng thái \"Đã chuyển khám\".\nBạn có muốn mở màn hình Phiếu khám không?",
+                    "Chuyển sang khám", JOptionPane.YES_NO_OPTION, JOptionPane.INFORMATION_MESSAGE);
+            if (choice == JOptionPane.YES_OPTION) {
+                mainFrame.showFormByIndex(6);
+            }
+        } else {
+            JOptionPane.showMessageDialog(this, "Đã chuyển lịch hẹn " + maLH + " sang khám.", "Thông báo", JOptionPane.INFORMATION_MESSAGE);
+        }
+    }
+
+    private void handleHuyLich() {
+        String maLH = getSelectedOrFormMaLH();
+        LichHen lh = lichHenDao.findById(maLH);
+        if (lh == null) {
+            showError("Vui lòng chọn một lịch hẹn trong bảng.");
+            return;
+        }
+        if ("Đã chuyển khám".equalsIgnoreCase(lh.getTrangThai())) {
+            showError("Không thể hủy lịch hẹn đã chuyển khám.");
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(this,
+                "Bạn có chắc chắn muốn hủy lịch hẹn " + maLH + "?",
+                "Xác nhận hủy lịch", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirm == JOptionPane.YES_OPTION) {
+            lichHenDao.updateTrangThai(maLH, "Đã hủy");
+            applyFilter();
+            selectRowByMa(maLH);
+        }
+    }
+
+    private LichHen readForm(boolean isUpdate) {
+        String maLH = txtMaLichHen.getText().trim();
+        if (maLH.isEmpty()) {
+            showError("Vui lòng nhập mã lịch hẹn.");
+            txtMaLichHen.requestFocus();
+            return null;
+        }
+
+        String ngayKham = txtNgayKham.getText().trim();
+        if (!isValidDate(ngayKham)) {
+            showError("Ngày khám phải đúng định dạng dd/MM/yyyy (ví dụ: 18/12/2026).");
+            txtNgayKham.requestFocus();
+            return null;
+        }
+
+        String lyDo = txtLyDoKham.getText().trim();
+        if (lyDo.isEmpty()) {
+            showError("Vui lòng nhập lý do đặt khám.");
+            txtLyDoKham.requestFocus();
+            return null;
+        }
+
+        String bnItem = String.valueOf(cboBenhNhan.getSelectedItem());
+        String maBN = parseCodePrefix(bnItem);
+        String tenBN = parsePatientName(bnItem);
+
+        String bsItem = String.valueOf(cboBacSi.getSelectedItem());
+        String maBS = parseCodePrefix(bsItem);
+        String tenBS = formatShortDoctorName(bsItem);
+
+        String gioKham = String.valueOf(cboGioKham.getSelectedItem());
+        String trangThai = String.valueOf(cboTrangThai.getSelectedItem());
+
+        return new LichHen(maLH, maBN, tenBN, maBS, tenBS, ngayKham, gioKham, lyDo, trangThai);
+    }
+
+    private String getSelectedOrFormMaLH() {
+        int row = tblLichHen.getSelectedRow();
+        if (row >= 0) {
+            return String.valueOf(tblLichHen.getValueAt(row, 1));
+        }
+        return txtMaLichHen.getText().trim();
+    }
+
+    private void selectRowByMa(String maLH) {
+        for (int i = 0; i < tblLichHen.getRowCount(); i++) {
+            if (maLH.equalsIgnoreCase(String.valueOf(tblLichHen.getValueAt(i, 1)))) {
+                tblLichHen.setRowSelectionInterval(i, i);
+                fillFormFromSelectedRow();
+                return;
+            }
+        }
+    }
+
+    private void selectComboItemContaining(javax.swing.JComboBox<String> combo, String code, String fallbackName) {
+        for (int i = 0; i < combo.getItemCount(); i++) {
+            String item = combo.getItemAt(i);
+            if ((code != null && !code.isEmpty() && item.contains(code))
+                    || (fallbackName != null && !fallbackName.isEmpty() && item.toLowerCase().contains(fallbackName.toLowerCase()))) {
+                combo.setSelectedIndex(i);
+                return;
+            }
+        }
+    }
+
+    private String parseCodePrefix(String item) {
+        if (item == null) {
+            return "";
+        }
+        int idx = item.indexOf(" - ");
+        return idx > 0 ? item.substring(0, idx).trim() : "";
+    }
+
+    private String parsePatientName(String item) {
+        if (item == null) {
+            return "";
+        }
+        int idx = item.indexOf(" - ");
+        String after = idx > 0 ? item.substring(idx + 3) : item;
+        int paren = after.indexOf('(');
+        return (paren > 0 ? after.substring(0, paren) : after).trim();
+    }
+
+    private String formatShortDoctorName(String item) {
+        if (item == null) {
+            return "";
+        }
+        int idx = item.indexOf(" - ");
+        String after = idx > 0 ? item.substring(idx + 3) : item;
+        String core = extractCoreName(after);
+        return core.startsWith("BS.") ? core : "BS. " + core;
+    }
+
+    private String extractCoreName(String text) {
+        if (text == null) {
+            return "";
+        }
+        String cleaned = text.replace("BS.CKII", "")
+                .replace("TS.BS", "")
+                .replace("ThS.BS", "")
+                .replace("BS.", "");
+        int paren = cleaned.indexOf('(');
+        if (paren > 0) {
+            cleaned = cleaned.substring(0, paren);
+        }
+        return cleaned.trim();
+    }
+
+    private boolean isValidDate(String dateStr) {
+        try {
+            LocalDate.parse(dateStr, DATE_FORMATTER);
+            return true;
+        } catch (DateTimeParseException e) {
+            return false;
+        }
+    }
+
+    private void showError(String message) {
+        JOptionPane.showMessageDialog(this, message, "Lỗi nhập liệu", JOptionPane.ERROR_MESSAGE);
+    }
 
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
